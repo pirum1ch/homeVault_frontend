@@ -1,0 +1,41 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - generic [ref=e5]:
+      - link "Home Vault" [ref=e6] [cursor=pointer]:
+        - /url: /files
+        - generic [ref=e7]: Home
+        - generic [ref=e8]: Vault
+      - navigation [ref=e9]:
+        - link "Файлы" [ref=e10] [cursor=pointer]:
+          - /url: /files
+        - link "Профиль" [ref=e11] [cursor=pointer]:
+          - /url: /profile
+        - link "Админка" [ref=e12] [cursor=pointer]:
+          - /url: /admin/users
+      - generic [ref=e13]: NAS
+      - button "AD" [ref=e16] [cursor=pointer]
+  - main [ref=e17]:
+    - generic [ref=e18]:
+      - heading "Профиль" [level=2] [ref=e19]
+      - generic [ref=e20]:
+        - heading "Пользователь" [level=3] [ref=e21]
+        - generic [ref=e22]:
+          - generic [ref=e23]: Логин
+          - generic [ref=e24]: admin
+        - generic [ref=e25]:
+          - generic [ref=e26]: Роль
+          - generic [ref=e27]: ADMIN
+      - generic [ref=e28]:
+        - heading "Тема оформления" [level=3] [ref=e29]
+        - generic [ref=e30]:
+          - button "🌙 Тёмная" [ref=e31] [cursor=pointer]
+          - button "☀️ Светлая" [ref=e32] [cursor=pointer]
+          - button "⚙ Авто" [ref=e33] [cursor=pointer]
+      - generic [ref=e34]:
+        - heading "Файлов на странице" [level=3] [ref=e35]
+        - generic [ref=e36]:
+          - button "10" [ref=e37] [cursor=pointer]
+          - button "25" [ref=e38] [cursor=pointer]
+          - button "50" [ref=e39] [cursor=pointer]
+          - button "100" [ref=e40] [cursor=pointer]
+      - button "Выйти из аккаунта" [ref=e42] [cursor=pointer]

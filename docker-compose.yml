@@ -1,0 +1,93 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: homevault-db
+    environment:
+      POSTGRES_DB: nasdb
+      POSTGRES_USER: homevault
+      POSTGRES_PASSWORD: homevault_secret
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U homevault -d nasdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - homevault-network
+
+  backend:
+    build:
+      context: ../HomeVault
+      dockerfile: Dockerfile
+    container_name: homevault-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["java", "-jar", "app.jar", "--spring.profiles.active=internet"]
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: homevault
+      DB_PASS: homevault_secret
+      SERVER_PORT: 8080
+      SERVER_SSL_ENABLED: "false"
+      NAS_HOST: 192.168.1.100
+      NAS_SHARE: files
+      NAS_USER: guest
+      NAS_PASS: guest
+      BUFFER_DIR: /app/upload_buffer
+      JWT_SECRET: c2VjcmV0LWtleS1mb3ItZGV2ZWxvcG1lbnQtcHVycG9zZXMtb25seS1tdXN0LWJlLWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc=
+      APP_ADMIN_USERNAME: admin
+      APP_ADMIN_PASSWORD: admin
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    ports:
+      - "8080:8080"
+    volumes:
+      - upload_buffer:/app/upload_buffer
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    networks:
+      - homevault-network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    container_name: homevault-frontend
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_BASE_URL=http://backend:8080
+    depends_on:
+      backend:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: sync
+          path: ./src
+          target: /app/src
+        - action: rebuild
+          path: package.json
+        - action: rebuild
+          path: vite.config.ts
+    networks:
+      - homevault-network
+
+volumes:
+  postgres_data:
+    driver: local
+  upload_buffer:
+    driver: local
+
+networks:
+  homevault-network:
+    driver: bridge

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+     "playwright": {
+      "command": "cmd",
+      "args": ["/c", "npx", "@playwright/mcp@latest"]
+    },
+    "tailwindcss-mcp-server": {
+      "command": "cmd",
+      "args": ["/c", "npx", "tailwindcss-mcp-server"]
+    }
+  }
+}
