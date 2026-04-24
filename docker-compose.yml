@@ -34,10 +34,10 @@ services:
       DB_PASS: homevault_secret
       SERVER_PORT: 8080
       SERVER_SSL_ENABLED: "false"
-      NAS_HOST: 192.168.1.100
-      NAS_SHARE: files
-      NAS_USER: guest
-      NAS_PASS: guest
+      NAS_HOST: "192.168.1.1"
+      NAS_SHARE: "smb"
+      NAS_USER: admin
+      NAS_PASS: "@2@_Pda_2016"
       BUFFER_DIR: /app/upload_buffer
       JWT_SECRET: c2VjcmV0LWtleS1mb3ItZGV2ZWxvcG1lbnQtcHVycG9zZXMtb25seS1tdXN0LWJlLWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc=
       APP_ADMIN_USERNAME: admin

@@ -65,5 +65,40 @@ export interface CreateUserPayload {
   role: 'USER' | 'ADMIN'
 }
 
+export interface NasConnection {
+  id: string
+  name: string
+  host: string
+  share: string
+  username: string | null
+  path: string
+  active: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface NasConnectionCreatePayload {
+  name: string
+  host: string
+  share: string
+  username?: string
+  password?: string
+  path?: string
+}
+
+export interface NasConnectionUpdatePayload {
+  name?: string
+  host?: string
+  share?: string
+  username?: string
+  password?: string
+  path?: string
+}
+
+export interface NasTestResult {
+  reachable: boolean
+  connectionId: string
+}
+
 export type Theme = 'light' | 'dark' | 'system'
 export type PageSize = 10 | 25 | 50 | 100

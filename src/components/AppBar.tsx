@@ -58,7 +58,8 @@ export function AppBar() {
         <nav style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
           {navLink('/files', 'Файлы')}
           {navLink('/profile', 'Профиль')}
-          {user?.role === 'ADMIN' && navLink('/admin/users', 'Админка')}
+          {user?.role === 'ADMIN' && navLink('/admin/users', 'Пользователи')}
+          {user?.role === 'ADMIN' && navLink('/admin/nas', 'NAS')}
         </nav>
 
         {/* Spacer */}

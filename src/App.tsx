@@ -11,6 +11,7 @@ import { LoginPage } from './pages/LoginPage'
 import { UserFilesPage } from './pages/UserFilesPage'
 import { UserProfilePage } from './pages/UserProfilePage'
 import { AdminUsersPage } from './pages/AdminUsersPage'
+import { NasConnectionsPage } from './pages/NasConnectionsPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -34,6 +35,7 @@ export default function App() {
 
                   <Route element={<AdminRoute />}>
                     <Route path="/admin/users" element={<AdminUsersPage />} />
+                    <Route path="/admin/nas" element={<NasConnectionsPage />} />
                   </Route>
                 </Route>
               </Route>
