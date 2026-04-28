@@ -4,6 +4,7 @@ import type {
   NasConnectionCreatePayload,
   NasConnectionUpdatePayload,
   NasTestResult,
+  NasItem,
 } from '../types'
 
 export async function getNasConnections(): Promise<NasConnection[]> {
@@ -36,6 +37,11 @@ export async function activateNasConnection(id: string): Promise<NasConnection> 
 }
 
 export async function testNasConnection(id: string): Promise<NasTestResult> {
-  const res = await apiClient.get<NasTestResult>(`/api/nas/connections/${id}/test`)
+  const res = await apiClient.post<NasTestResult>(`/api/nas/connections/${id}/test`)
+  return res.data
+}
+
+export async function browseNas(path = '/'): Promise<NasItem[]> {
+  const res = await apiClient.get<NasItem[]>('/api/nas/browse', { params: { path } })
   return res.data
 }

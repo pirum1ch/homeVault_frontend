@@ -100,5 +100,13 @@ export interface NasTestResult {
   connectionId: string
 }
 
+export interface NasItem {
+  name: string
+  path: string
+  isDirectory: boolean
+  size: number
+  modifiedAt: string
+}
+
 export type Theme = 'light' | 'dark' | 'system'
 export type PageSize = 10 | 25 | 50 | 100
