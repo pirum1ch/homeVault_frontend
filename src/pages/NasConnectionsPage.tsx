@@ -8,7 +8,7 @@ import {
   testNasConnection,
   updateNasConnection,
 } from '../api/nasConnections'
-import type { NasConnection, NasConnectionCreatePayload, NasConnectionUpdatePayload } from '../types'
+import type { NasConnection, NasConnectionCreatePayload, NasConnectionType, NasConnectionUpdatePayload } from '../types'
 import toast from 'react-hot-toast'
 
 const inputStyle: React.CSSProperties = {
@@ -90,12 +90,12 @@ export function NasConnectionsPage() {
       deleteMutation.mutate(conn.id)
   }
 
-  const headers = ['Название', 'Хост', 'Ресурс', 'Путь', 'Логин', 'Статус', 'Действия']
+  const headers = ['Название', 'Тип', 'Хост', 'Ресурс', 'Путь', 'Логин', 'Статус', 'Действия']
 
   return (
     <div style={{ maxWidth: 1280, margin: '0 auto', padding: '20px 20px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-        <h2 style={{ color: '#e8e8e8', fontWeight: 600, fontSize: 18, margin: 0 }}>NAS Подключения</h2>
+        <h2 style={{ color: '#e8e8e8', fontWeight: 600, fontSize: 18, margin: 0 }}>NAS / WebDAV Подключения</h2>
         <div style={{ display: 'flex', gap: 8 }}>
           <button
             onClick={() => setShowCreate(true)}
@@ -153,7 +153,7 @@ export function NasConnectionsPage() {
 
       {!isLoading && !error && connections.length === 0 && (
         <div style={{ color: '#444', padding: 32, textAlign: 'center', fontSize: 13 }}>
-          Нет NAS подключений
+          Нет NAS/WebDAV подключений
         </div>
       )}
 
@@ -180,11 +180,21 @@ export function NasConnectionsPage() {
                     <td style={{ padding: '10px 12px', color: '#e8e8e8', fontSize: 13, fontFamily: 'monospace' }}>
                       {conn.name}
                     </td>
+                    <td style={{ padding: '10px 12px' }}>
+                      <span style={{
+                        background: conn.type === 'WEBDAV' ? 'rgba(96,165,250,0.1)' : 'rgba(255,255,255,0.05)',
+                        color: conn.type === 'WEBDAV' ? '#60a5fa' : '#666',
+                        padding: '2px 8px', borderRadius: 3, fontSize: 11,
+                        fontFamily: 'monospace', fontWeight: 600,
+                      }}>
+                        {conn.type ?? 'SMB'}
+                      </span>
+                    </td>
                     <td style={{ padding: '10px 12px', color: '#e8e8e8', fontSize: 13, fontFamily: 'monospace' }}>
                       {conn.host}
                     </td>
                     <td style={{ padding: '10px 12px', color: '#888', fontSize: 13, fontFamily: 'monospace' }}>
-                      {conn.share}
+                      {conn.share ?? '—'}
                     </td>
                     <td style={{ padding: '10px 12px', color: '#888', fontSize: 12, fontFamily: 'monospace' }}>
                       {conn.path || '/'}
@@ -273,6 +283,7 @@ function ConnectionModal({
   isLoading: boolean
   isEdit?: boolean
 }) {
+  const [connType, setConnType] = useState<NasConnectionType>(initial?.type ?? 'SMB')
   const [name, setName] = useState(initial?.name ?? '')
   const [host, setHost] = useState(initial?.host ?? '')
   const [share, setShare] = useState(initial?.share ?? '')
@@ -283,19 +294,20 @@ function ConnectionModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (isEdit) {
-      const payload: NasConnectionUpdatePayload = {}
+      const payload: NasConnectionUpdatePayload = { type: connType }
       if (name.trim()) payload.name = name.trim()
       if (host.trim()) payload.host = host.trim()
-      if (share.trim()) payload.share = share.trim()
+      if (connType === 'SMB' && share.trim()) payload.share = share.trim()
       if (username.trim() !== (initial?.username ?? '')) payload.username = username.trim()
       if (password.trim()) payload.password = password.trim()
       if (path.trim()) payload.path = path.trim()
       onSubmit(payload)
     } else {
       onSubmit({
+        type: connType,
         name: name.trim(),
         host: host.trim(),
-        share: share.trim(),
+        ...(connType === 'SMB' && share.trim() ? { share: share.trim() } : {}),
         username: username.trim() || undefined,
         password: password.trim() || undefined,
         path: path.trim() || '/',
@@ -320,12 +332,33 @@ function ConnectionModal({
         </h3>
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div>
+            <label style={labelStyle}>Тип подключения *</label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {(['SMB', 'WEBDAV'] as NasConnectionType[]).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setConnType(t)}
+                  style={{
+                    padding: '6px 14px', borderRadius: 5,
+                    border: connType === t ? '1px solid #60a5fa' : '1px solid #2a2a2a',
+                    background: connType === t ? 'rgba(96,165,250,0.1)' : '#1a1a1a',
+                    color: connType === t ? '#60a5fa' : '#888',
+                    fontSize: 13, cursor: 'pointer',
+                  }}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
             <label style={labelStyle}>Название *</label>
             <input
               style={inputStyle}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Домашний NAS"
+              placeholder={connType === 'WEBDAV' ? 'Cloud WebDAV' : 'Домашний NAS'}
               required={!isEdit}
               maxLength={100}
             />
@@ -336,22 +369,24 @@ function ConnectionModal({
               style={inputStyle}
               value={host}
               onChange={(e) => setHost(e.target.value)}
-              placeholder="192.168.1.1"
+              placeholder={connType === 'WEBDAV' ? 'https://nas.example.com/webdav/' : '192.168.1.1'}
               required={!isEdit}
               maxLength={255}
             />
           </div>
-          <div>
-            <label style={labelStyle}>Ресурс (share) *</label>
-            <input
-              style={inputStyle}
-              value={share}
-              onChange={(e) => setShare(e.target.value)}
-              placeholder="files"
-              required={!isEdit}
-              maxLength={255}
-            />
-          </div>
+          {connType === 'SMB' && (
+            <div>
+              <label style={labelStyle}>Ресурс (share) *</label>
+              <input
+                style={inputStyle}
+                value={share}
+                onChange={(e) => setShare(e.target.value)}
+                placeholder="files"
+                required={!isEdit}
+                maxLength={255}
+              />
+            </div>
+          )}
           <div>
             <label style={labelStyle}>Путь</label>
             <input

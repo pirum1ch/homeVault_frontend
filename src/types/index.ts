@@ -65,11 +65,14 @@ export interface CreateUserPayload {
   role: 'USER' | 'ADMIN'
 }
 
+export type NasConnectionType = 'SMB' | 'WEBDAV'
+
 export interface NasConnection {
   id: string
   name: string
   host: string
-  share: string
+  share?: string
+  type: NasConnectionType
   username: string | null
   path: string
   active: boolean
@@ -78,15 +81,17 @@ export interface NasConnection {
 }
 
 export interface NasConnectionCreatePayload {
+  type: NasConnectionType
   name: string
   host: string
-  share: string
+  share?: string
   username?: string
   password?: string
   path?: string
 }
 
 export interface NasConnectionUpdatePayload {
+  type?: NasConnectionType
   name?: string
   host?: string
   share?: string
@@ -110,3 +115,4 @@ export interface NasItem {
 
 export type Theme = 'light' | 'dark' | 'system'
 export type PageSize = 10 | 25 | 50 | 100
+export type ConnectionMode = 'NAS' | 'WEBDAV'

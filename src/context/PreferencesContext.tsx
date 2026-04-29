@@ -1,11 +1,13 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import type { PageSize, Theme } from '../types'
+import type { ConnectionMode, PageSize, Theme } from '../types'
 
 interface PreferencesContextValue {
   theme: Theme
   pageSize: PageSize
+  connectionMode: ConnectionMode
   setTheme: (t: Theme) => void
   setPageSize: (s: PageSize) => void
+  setConnectionMode: (m: ConnectionMode) => void
 }
 
 const PreferencesContext = createContext<PreferencesContextValue | null>(null)
@@ -22,6 +24,7 @@ function loadPref<T>(key: string, fallback: T): T {
 export function PreferencesProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => loadPref('theme', 'dark'))
   const [pageSize, setPageSizeState] = useState<PageSize>(() => loadPref('pageSize', 25))
+  const [connectionMode, setConnectionModeState] = useState<ConnectionMode>(() => loadPref('connectionMode', 'NAS' as ConnectionMode))
 
   const setTheme = (t: Theme) => {
     setThemeState(t)
@@ -31,6 +34,11 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   const setPageSize = (s: PageSize) => {
     setPageSizeState(s)
     localStorage.setItem('pageSize', JSON.stringify(s))
+  }
+
+  const setConnectionMode = (m: ConnectionMode) => {
+    setConnectionModeState(m)
+    localStorage.setItem('connectionMode', JSON.stringify(m))
   }
 
   useEffect(() => {
@@ -47,7 +55,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   }, [theme])
 
   return (
-    <PreferencesContext.Provider value={{ theme, pageSize, setTheme, setPageSize }}>
+    <PreferencesContext.Provider value={{ theme, pageSize, connectionMode, setTheme, setPageSize, setConnectionMode }}>
       {children}
     </PreferencesContext.Provider>
   )

@@ -1,20 +1,28 @@
 import { useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { useNavigate } from 'react-router-dom'
 import { changePassword } from '../api/auth'
+import { activateNasConnection, createNasConnection } from '../api/nasConnections'
 import toast from 'react-hot-toast'
-import type { PageSize, Theme } from '../types'
+import type { ConnectionMode, PageSize, Theme } from '../types'
 
 export function UserProfilePage() {
   const { user, logout } = useAuth()
-  const { theme, pageSize, setTheme, setPageSize } = usePreferences()
+  const { theme, pageSize, connectionMode, setTheme, setPageSize, setConnectionMode } = usePreferences()
   const navigate = useNavigate()
+  const qc = useQueryClient()
 
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [passwordError, setPasswordError] = useState('')
+
+  const [davName, setDavName] = useState('WebDAV')
+  const [davHost, setDavHost] = useState('')
+  const [davPath, setDavPath] = useState('/')
+  const [davUsername, setDavUsername] = useState('')
+  const [davPassword, setDavPassword] = useState('')
 
   const passwordMutation = useMutation({
     mutationFn: changePassword,
@@ -29,6 +37,41 @@ export function UserProfilePage() {
       toast.error(msg ?? 'Ошибка смены пароля')
     },
   })
+
+  const webdavSetupMutation = useMutation({
+    mutationFn: async () => {
+      const conn = await createNasConnection({
+        type: 'WEBDAV',
+        name: davName.trim() || 'WebDAV',
+        host: davHost.trim(),
+        username: davUsername.trim() || undefined,
+        password: davPassword.trim() || undefined,
+        path: davPath.trim() || '/',
+      })
+      await activateNasConnection(conn.id)
+      return conn
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['nasConnections'] })
+      qc.invalidateQueries({ queryKey: ['nasHealth'] })
+      toast.success('WebDAV подключение создано и активировано')
+      setDavHost('')
+      setDavUsername('')
+      setDavPassword('')
+      setDavPath('/')
+      setDavName('WebDAV')
+    },
+    onError: (err: unknown) => {
+      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
+      toast.error(msg ?? 'Ошибка настройки WebDAV')
+    },
+  })
+
+  const handleWebdavSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!davHost.trim()) return
+    webdavSetupMutation.mutate()
+  }
 
   const handlePasswordSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -159,6 +202,95 @@ export function UserProfilePage() {
           ))}
         </div>
       </section>
+
+      {/* Connection mode */}
+      <section style={sectionStyle}>
+        <h3 style={sectionTitle}>Режим подключения</h3>
+        <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+          {(['NAS', 'WEBDAV'] as ConnectionMode[]).map((m) => (
+            <button
+              key={m}
+              onClick={() => setConnectionMode(m)}
+              style={{
+                padding: '6px 14px', borderRadius: 5,
+                border: connectionMode === m ? '1px solid #60a5fa' : '1px solid #2a2a2a',
+                background: connectionMode === m ? 'rgba(96,165,250,0.1)' : '#1a1a1a',
+                color: connectionMode === m ? '#60a5fa' : '#888',
+                fontSize: 13, cursor: 'pointer',
+              }}
+            >
+              {m}
+            </button>
+          ))}
+        </div>
+        <p style={{ color: '#555', fontSize: 12, margin: 0 }}>
+          Определяет отображение статусов файлов и индикатора хранилища
+        </p>
+      </section>
+
+      {/* WebDAV quick-setup (admin only) */}
+      {user?.role === 'ADMIN' && (
+        <section style={sectionStyle}>
+          <h3 style={sectionTitle}>Настройка WebDAV</h3>
+          <form onSubmit={handleWebdavSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <input
+              style={inputStyle}
+              value={davName}
+              onChange={(e) => setDavName(e.target.value)}
+              placeholder="Название (напр. WebDAV)"
+              maxLength={100}
+            />
+            <input
+              style={inputStyle}
+              value={davHost}
+              onChange={(e) => setDavHost(e.target.value)}
+              placeholder="https://nas.example.com/webdav/"
+              required
+              maxLength={255}
+            />
+            <input
+              style={inputStyle}
+              value={davPath}
+              onChange={(e) => setDavPath(e.target.value)}
+              placeholder="Путь (напр. /)"
+              maxLength={512}
+            />
+            <input
+              style={inputStyle}
+              value={davUsername}
+              onChange={(e) => setDavUsername(e.target.value)}
+              placeholder="Логин"
+              maxLength={100}
+            />
+            <input
+              style={inputStyle}
+              type="password"
+              value={davPassword}
+              onChange={(e) => setDavPassword(e.target.value)}
+              placeholder="Пароль"
+              maxLength={255}
+            />
+            <p style={{ color: '#555', fontSize: 12, margin: 0 }}>
+              Создаст новое WebDAV подключение и сделает его активным
+            </p>
+            <div>
+              <button
+                type="submit"
+                disabled={webdavSetupMutation.isPending || !davHost.trim()}
+                style={{
+                  padding: '7px 18px', background: 'rgba(96,165,250,0.1)',
+                  border: '1px solid rgba(96,165,250,0.3)', borderRadius: 5,
+                  color: '#60a5fa', fontSize: 13,
+                  cursor: webdavSetupMutation.isPending ? 'not-allowed' : 'pointer',
+                  opacity: webdavSetupMutation.isPending ? 0.6 : 1,
+                }}
+              >
+                {webdavSetupMutation.isPending ? 'Сохранение...' : 'Создать и активировать'}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
 
       {/* Logout */}
       <section style={{ marginTop: 32 }}>

@@ -1,4 +1,5 @@
 import type { FileStatus } from '../types'
+import { usePreferences } from '../context/PreferencesContext'
 
 const STATUS_CONFIG: Record<FileStatus, { label: string; color: string; bg: string; dot: string }> = {
   STORED_ON_NAS: { label: 'STORED_ON_NAS', color: '#4ade80', bg: 'rgba(74,222,128,0.1)', dot: '#4ade80' },
@@ -9,7 +10,9 @@ const STATUS_CONFIG: Record<FileStatus, { label: string; color: string; bg: stri
 }
 
 export function StatusBadge({ status }: { status: FileStatus }) {
+  const { connectionMode } = usePreferences()
   const cfg = STATUS_CONFIG[status] ?? STATUS_CONFIG.PENDING
+  const label = status === 'STORED_ON_NAS' && connectionMode === 'WEBDAV' ? 'DAV' : cfg.label
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: 5,
@@ -19,7 +22,7 @@ export function StatusBadge({ status }: { status: FileStatus }) {
       fontFamily: 'monospace',
     }}>
       <span style={{ width: 6, height: 6, borderRadius: '50%', background: cfg.dot, flexShrink: 0 }} />
-      {cfg.label}
+      {label}
     </span>
   )
 }
