@@ -1,10 +1,10 @@
-import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { useNavigate } from 'react-router-dom'
 import { changePassword } from '../api/auth'
-import { activateNasConnection, createNasConnection } from '../api/nasConnections'
+import { activateNasConnection, createNasConnection, getNasConnections, updateNasConnection } from '../api/nasConnections'
 import toast from 'react-hot-toast'
 import type { ConnectionMode, PageSize, Theme } from '../types'
 
@@ -24,6 +24,48 @@ export function UserProfilePage() {
   const [davUsername, setDavUsername] = useState('')
   const [davPassword, setDavPassword] = useState('')
 
+  const isAdmin = user?.role === 'ADMIN'
+
+  const { data: nasConnections = [] } = useQuery({
+    queryKey: ['nasConnections'],
+    queryFn: getNasConnections,
+    enabled: isAdmin,
+  })
+
+  const webdavConn = nasConnections.find(c => c.type === 'WEBDAV')
+  const smbConn = nasConnections.find(c => c.type === 'SMB' || c.type === undefined)
+
+  // Pre-fill form whenever the existing WebDAV connection changes
+  useEffect(() => {
+    if (webdavConn) {
+      setDavName(webdavConn.name)
+      setDavHost(webdavConn.host)
+      setDavPath(webdavConn.path || '/')
+      setDavUsername(webdavConn.username || '')
+      // password is never returned from API — leave blank (empty = keep current on update)
+    }
+  }, [webdavConn?.id])
+
+  const activateMutation = useMutation({
+    mutationFn: activateNasConnection,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['nasConnections'] })
+      qc.invalidateQueries({ queryKey: ['nasHealth'] })
+      toast.success('Подключение активировано')
+    },
+    onError: () => toast.error('Ошибка активации подключения'),
+  })
+
+  const handleModeSwitch = (m: ConnectionMode) => {
+    setConnectionMode(m)
+    if (!isAdmin) return
+    if (m === 'WEBDAV' && webdavConn && !webdavConn.active) {
+      activateMutation.mutate(webdavConn.id)
+    } else if (m === 'NAS' && smbConn && !smbConn.active) {
+      activateMutation.mutate(smbConn.id)
+    }
+  }
+
   const passwordMutation = useMutation({
     mutationFn: changePassword,
     onSuccess: () => {
@@ -40,26 +82,28 @@ export function UserProfilePage() {
 
   const webdavSetupMutation = useMutation({
     mutationFn: async () => {
-      const conn = await createNasConnection({
-        type: 'WEBDAV',
+      const payload = {
+        type: 'WEBDAV' as const,
         name: davName.trim() || 'WebDAV',
         host: davHost.trim(),
         username: davUsername.trim() || undefined,
-        password: davPassword.trim() || undefined,
         path: davPath.trim() || '/',
-      })
-      await activateNasConnection(conn.id)
-      return conn
+        ...(davPassword.trim() ? { password: davPassword.trim() } : {}),
+      }
+      if (webdavConn) {
+        const updated = await updateNasConnection(webdavConn.id, payload)
+        if (!webdavConn.active) await activateNasConnection(updated.id)
+        return updated
+      }
+      const created = await createNasConnection(payload)
+      await activateNasConnection(created.id)
+      return created
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['nasConnections'] })
       qc.invalidateQueries({ queryKey: ['nasHealth'] })
-      toast.success('WebDAV подключение создано и активировано')
-      setDavHost('')
-      setDavUsername('')
+      toast.success(webdavConn ? 'WebDAV подключение обновлено' : 'WebDAV подключение создано и активировано')
       setDavPassword('')
-      setDavPath('/')
-      setDavName('WebDAV')
     },
     onError: (err: unknown) => {
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
@@ -210,13 +254,15 @@ export function UserProfilePage() {
           {(['NAS', 'WEBDAV'] as ConnectionMode[]).map((m) => (
             <button
               key={m}
-              onClick={() => setConnectionMode(m)}
+              disabled={activateMutation.isPending}
+              onClick={() => handleModeSwitch(m)}
               style={{
                 padding: '6px 14px', borderRadius: 5,
                 border: connectionMode === m ? '1px solid #60a5fa' : '1px solid #2a2a2a',
                 background: connectionMode === m ? 'rgba(96,165,250,0.1)' : '#1a1a1a',
                 color: connectionMode === m ? '#60a5fa' : '#888',
-                fontSize: 13, cursor: 'pointer',
+                fontSize: 13, cursor: activateMutation.isPending ? 'not-allowed' : 'pointer',
+                opacity: activateMutation.isPending ? 0.6 : 1,
               }}
             >
               {m}
@@ -224,7 +270,9 @@ export function UserProfilePage() {
           ))}
         </div>
         <p style={{ color: '#555', fontSize: 12, margin: 0 }}>
-          Определяет отображение статусов файлов и индикатора хранилища
+          {isAdmin
+            ? 'Активирует соответствующее подключение на сервере и меняет отображение статусов'
+            : 'Определяет отображение статусов файлов и индикатора хранилища'}
         </p>
       </section>
 
@@ -271,7 +319,9 @@ export function UserProfilePage() {
               maxLength={255}
             />
             <p style={{ color: '#555', fontSize: 12, margin: 0 }}>
-              Создаст новое WebDAV подключение и сделает его активным
+              {webdavConn
+                ? 'Обновит конфигурацию WebDAV подключения. Пароль: оставьте пустым для сохранения текущего.'
+                : 'Создаст новое WebDAV подключение и сделает его активным'}
             </p>
             <div>
               <button
@@ -285,7 +335,7 @@ export function UserProfilePage() {
                   opacity: webdavSetupMutation.isPending ? 0.6 : 1,
                 }}
               >
-                {webdavSetupMutation.isPending ? 'Сохранение...' : 'Создать и активировать'}
+                {webdavSetupMutation.isPending ? 'Сохранение...' : webdavConn ? 'Сохранить' : 'Создать и активировать'}
               </button>
             </div>
           </form>
